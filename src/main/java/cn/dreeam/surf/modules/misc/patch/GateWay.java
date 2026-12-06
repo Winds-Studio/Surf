@@ -1,6 +1,7 @@
 package cn.dreeam.surf.modules.misc.patch;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import cn.dreeam.surf.util.Util;
 import com.cryptomorin.xseries.XMaterial;
@@ -16,12 +17,16 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.util.Vector;
 
-public class GateWay implements Listener {
+public class GateWay extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Patch.gateWayPreventCrashExploit || Config.Patch.gateWayPreventEntityEnterPortal;
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCrashAttempt(EntityTeleportEndGatewayEvent event) {

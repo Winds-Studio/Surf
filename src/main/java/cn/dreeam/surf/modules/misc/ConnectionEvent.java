@@ -1,16 +1,21 @@
 package cn.dreeam.surf.modules.misc;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-public class ConnectionEvent implements Listener {
+public class ConnectionEvent extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Misc.connectionMessageEnabled || Config.Misc.connectionPreventKickEnabled;
+    }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {

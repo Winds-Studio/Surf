@@ -2,19 +2,19 @@ package cn.dreeam.surf.modules.checks.impl;
 
 import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.ItemCheck;
+import cn.dreeam.surf.modules.checks.ItemContext;
 import cn.dreeam.surf.modules.checks.SanitizeAction;
-import cn.dreeam.surf.perm.PermissionNodes;
 import cn.dreeam.surf.util.item.ItemUtil;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.jspecify.annotations.Nullable;
 
-public class CheckItemFlags implements ItemCheck {
+public class CheckItemFlags extends ItemCheck {
 
-    public static final String PERM = PermissionNodes.BYPASS_ITEM + "itemflags";
-
-    private boolean canBypass;
+    public CheckItemFlags() {
+        super(Category.GENERAL, "itemflags");
+    }
 
     @Override
     public boolean enabled() {
@@ -27,51 +27,42 @@ public class CheckItemFlags implements ItemCheck {
     }
 
     @Override
-    public boolean canBypass() {
-        return canBypass;
-    }
+    public @Nullable String check(ItemContext ctx) {
+        final ItemMeta meta = ctx.meta();
 
-    @Override
-    public void updateBypassableState(Player player) {
-        canBypass = player.hasPermission(PERM);
-    }
+        if (meta.getItemFlags().isEmpty()) return null;
 
-    @Override
-    public boolean doCheck(ItemStack i) {
-        // TODO check
-        final boolean isBanner = i.getType().toString().contains("BANNER");
+        final boolean isBanner = isBanner(ctx.item());
 
         for (ItemFlag flag : ItemUtil.illegalItemFlags) {
-            // Skip ominous banner
-            if (isBanner && flag.name().equalsIgnoreCase("HIDE_ADDITIONAL_TOOLTIP")) {
-                continue;
-            }
-
-            if (i.getItemMeta().hasItemFlag(flag)) {
-                return true;
+            if (!isAllowed(flag, isBanner) && meta.hasItemFlag(flag)) {
+                return "item flag " + flag;
             }
         }
-        return false;
+
+        return null;
     }
 
     @Override
-    public SanitizeAction doSanitize(ItemStack i) {
-        // TODO check
-        final ItemMeta meta = i.getItemMeta();
-        final boolean isBanner = i.getType().toString().contains("BANNER");
+    public SanitizeAction sanitize(ItemContext ctx) {
+        final ItemMeta meta = ctx.editMeta();
+        final boolean isBanner = isBanner(ctx.item());
 
         for (ItemFlag flag : ItemUtil.illegalItemFlags) {
-            // Skip ominous banner
-            if (isBanner && flag.name().equalsIgnoreCase("HIDE_ADDITIONAL_TOOLTIP")) {
-                continue;
-            }
-
-            if (meta.hasItemFlag(flag)) {
+            if (!isAllowed(flag, isBanner) && meta.hasItemFlag(flag)) {
                 meta.removeItemFlags(flag);
             }
         }
 
-        i.setItemMeta(meta); // Remember to set cleaned meta back
         return SanitizeAction.SANITIZED;
+    }
+
+    private static boolean isBanner(ItemStack i) {
+        return i.getType().toString().contains("BANNER");
+    }
+
+    // Skip ominous banner
+    private static boolean isAllowed(ItemFlag flag, boolean isBanner) {
+        return isBanner && flag.name().equalsIgnoreCase("HIDE_ADDITIONAL_TOOLTIP");
     }
 }

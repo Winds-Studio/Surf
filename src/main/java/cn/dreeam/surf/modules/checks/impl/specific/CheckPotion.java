@@ -2,19 +2,21 @@ package cn.dreeam.surf.modules.checks.impl.specific;
 
 import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.ItemCheck;
+import cn.dreeam.surf.modules.checks.ItemContext;
 import cn.dreeam.surf.modules.checks.SanitizeAction;
-import cn.dreeam.surf.perm.PermissionNodes;
 import cn.dreeam.surf.util.item.ItemUtil;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
+import org.jspecify.annotations.Nullable;
 
-public class CheckPotion implements ItemCheck {
+import java.util.Locale;
 
-    public static final String PERM = PermissionNodes.BYPASS_ITEM_SPECIFIC + "potion";
+public class CheckPotion extends ItemCheck {
 
-    private boolean canBypass;
+    public CheckPotion() {
+        super(Category.SPECIFIC, "potion");
+    }
 
     @Override
     public boolean enabled() {
@@ -27,30 +29,25 @@ public class CheckPotion implements ItemCheck {
     }
 
     @Override
-    public boolean canBypass() {
-        return canBypass;
-    }
+    public @Nullable String check(ItemContext ctx) {
+        if (!(ctx.meta() instanceof PotionMeta potionMeta)) return null;
 
-    @Override
-    public void updateBypassableState(Player player) {
-        canBypass = player.hasPermission(PERM);
-    }
-
-    @Override
-    public boolean doCheck(ItemStack i) {
-        final PotionMeta pot = (PotionMeta) i.getItemMeta();
-
-        for (PotionEffect effect : pot.getCustomEffects()) {
+        for (PotionEffect effect : potionMeta.getCustomEffects()) {
             if (ItemUtil.isIllegalEffect(effect)) {
-                return true;
+                return "potion effect " + effectName(effect) + " amplifier " + effect.getAmplifier() + " duration " + effect.getDuration();
             }
         }
 
-        return false;
+        return null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String effectName(PotionEffect effect) {
+        return effect.getType().getName().toLowerCase(Locale.ROOT);
     }
 
     @Override
-    public SanitizeAction doSanitize(ItemStack i) {
+    public SanitizeAction sanitize(ItemContext ctx) {
         return SanitizeAction.REMOVE;
     }
 }

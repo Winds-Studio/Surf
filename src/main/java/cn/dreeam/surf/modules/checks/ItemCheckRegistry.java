@@ -1,38 +1,53 @@
 package cn.dreeam.surf.modules.checks;
 
+import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.impl.*;
 import cn.dreeam.surf.modules.checks.impl.specific.*;
+import cn.dreeam.surf.perm.PermissionManager;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
 
 public class ItemCheckRegistry {
 
-    private static final ItemCheck[] ACTIVE_CHECKS = allChecks();
+    // Register new checks here
+    private static final List<Supplier<ItemCheck>> CHECKS = List.of(
+            CheckAmount::new,
+            CheckDurability::new,
+            CheckEnchantments::new,
+            CheckItemAttributes::new,
+            CheckItemFlags::new,
+            CheckUnbreakable::new,
 
-    // TODO: Only filter checks by config when config reload if we actually have the performance issues.
-    /*
-    public static void loadChecks() {
-        for  (ItemCheck itemCheck : allChecks()) {
-            if (itemCheck.enabled()) {
-                activeChecks.add(itemCheck);
+            CheckLegacyEnchantedGoldenApple::new,
+            CheckPotion::new
+    );
+
+    // Everything that a scan needs, swapped as a whole on reload
+    public record Snapshot(ItemCheck[] checks, CheckResultAction action, boolean log) {
+    }
+
+    private static volatile Snapshot snapshot = new Snapshot(new ItemCheck[0], CheckResultAction.NONE, false);
+
+    // Must be called after config loaded
+    public static void reload() {
+        final List<ItemCheck> activeChecks = new ArrayList<>();
+
+        for (Supplier<ItemCheck> supplier : CHECKS) {
+            final ItemCheck check = supplier.get();
+
+            PermissionManager.registerBypassPermission(check);
+
+            if (check.enabled()) {
+                activeChecks.add(check);
             }
         }
-    }
-     */
 
-    public static ItemCheck[] activeChecks() {
-        return ACTIVE_CHECKS;
+        snapshot = new Snapshot(activeChecks.toArray(new ItemCheck[0]), Config.ItemChecks.checkResultAction, Config.ItemChecks.checkResultLog);
     }
 
-    private static ItemCheck[] allChecks() {
-        return new ItemCheck[]{
-                new CheckAmount(),
-                new CheckDurability(),
-                new CheckEnchantments(),
-                new CheckItemAttributes(),
-                new CheckItemFlags(),
-                new CheckUnbreakable(),
-
-                new CheckLegacyEnchantedGoldenApple(),
-                new CheckPotion()
-        };
+    public static Snapshot snapshot() {
+        return snapshot;
     }
 }

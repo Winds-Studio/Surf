@@ -1,22 +1,25 @@
 package cn.dreeam.surf.modules.misc.patch;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
 import com.cryptomorin.xseries.XMaterial;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 
-public class BucketEvent implements Listener {
+public class BucketEvent extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Patch.preventBuketPortalEnabled;
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void onBucket(PlayerBucketEmptyEvent event) {
-        if (!Config.Patch.preventBuketPortalEnabled) return;
-
         // Fix monkey code
         if (checkEndPortal(event.getBlockClicked())) {
             event.setCancelled(true);
@@ -26,8 +29,6 @@ public class BucketEvent implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onDispense(BlockDispenseEvent event) {
-        if (!Config.Patch.preventBuketPortalEnabled) return;
-
         if (checkEndPortal(event.getBlock())) {
             event.setCancelled(true);
 

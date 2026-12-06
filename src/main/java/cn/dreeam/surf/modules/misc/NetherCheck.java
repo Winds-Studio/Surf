@@ -1,20 +1,23 @@
 package cn.dreeam.surf.modules.misc;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import org.bukkit.World;
 import org.bukkit.World.Environment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
 
-public class NetherCheck implements Listener {
+public class NetherCheck extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Misc.netherEnabled;
+    }
 
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
-        if (!Config.Misc.netherEnabled) return;
-
         Player player = event.getPlayer();
         World world = event.getTo().getWorld();
 

@@ -1,15 +1,20 @@
 package cn.dreeam.surf.modules.misc.patch;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Dispenser;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 
-public class DispenserCrash implements Listener {
+public class DispenserCrash extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Patch.preventDispenserCrash;
+    }
 
     /**
      * Code from:
@@ -17,8 +22,6 @@ public class DispenserCrash implements Listener {
      */
     @EventHandler(ignoreCancelled = true)
     public void dispense(BlockDispenseEvent event) {
-        if (!Config.Patch.preventDispenserCrash) return;
-
         Block block = event.getBlock();
         if (block instanceof Dispenser dispenser) {
             BlockFace face = dispenser.getFacing();

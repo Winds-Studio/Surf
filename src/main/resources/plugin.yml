@@ -20,19 +20,11 @@ permissions:
     description: "The main command of Surf."
     default: op
   surf.bypass.check.item:
+    description: "Bypass all general item checks. Child nodes surf.bypass.check.item.<check id> are registered at runtime."
     default: op
-    children:
-      surf.bypass.check.item.amount: true
-      surf.bypass.check.item.durability: true
-      surf.bypass.check.item.enchantments: true
-      surf.bypass.check.item.attributes: true
-      surf.bypass.check.item.itemflags: true
-      surf.bypass.check.item.unbreakable: true
   surf.bypass.check.specific:
+    description: "Bypass all specific item checks. Child nodes surf.bypass.check.specific.<check id> are registered at runtime."
     default: op
-    children:
-      surf.bypass.check.specific.legacyenchantedgoldenapple: true
-      surf.bypass.check.specific.potion: true
   surf.bypass.chunkban:
     default: op
   surf.bypass.netherroof:

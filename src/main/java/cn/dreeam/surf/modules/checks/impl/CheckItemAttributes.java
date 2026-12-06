@@ -2,20 +2,20 @@ package cn.dreeam.surf.modules.checks.impl;
 
 import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.ItemCheck;
+import cn.dreeam.surf.modules.checks.ItemContext;
 import cn.dreeam.surf.modules.checks.SanitizeAction;
-import cn.dreeam.surf.perm.PermissionNodes;
 import cn.dreeam.surf.util.PlatformUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
 import org.bukkit.attribute.Attribute;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.jspecify.annotations.Nullable;
 
-public class CheckItemAttributes implements ItemCheck {
+public class CheckItemAttributes extends ItemCheck {
 
-    public static final String PERM = PermissionNodes.BYPASS_ITEM + "attributes";
-
-    private boolean canBypass;
+    public CheckItemAttributes() {
+        super(Category.GENERAL, "attributes");
+    }
 
     @Override
     public boolean enabled() {
@@ -28,33 +28,27 @@ public class CheckItemAttributes implements ItemCheck {
     }
 
     @Override
-    public boolean canBypass() {
-        return canBypass;
-    }
+    public @Nullable String check(ItemContext ctx) {
+        final ItemMeta meta = ctx.meta();
 
-    @Override
-    public void updateBypassableState(Player player) {
-        canBypass = player.hasPermission(PERM);
-    }
-
-    @Override
-    public boolean doCheck(ItemStack i) {
-        // TODO check
-        final ItemMeta meta = i.getItemMeta();
+        if (!meta.hasAttributeModifiers()) return null;
 
         for (Attribute attribute : ItemUtil.illegalAttributes) {
             if (meta.getAttributeModifiers(attribute) != null) {
-                return true;
+                return "attribute modifier " + nameOf(attribute);
             }
         }
 
-        return false;
+        return null;
+    }
+
+    private static String nameOf(Attribute attribute) {
+        return PlatformUtil.isNewerThan(21, 1) ? attribute.key().value() : ItemUtil.getAttributeName(attribute);
     }
 
     @Override
-    public SanitizeAction doSanitize(ItemStack i) {
-        // TODO check
-        final ItemMeta meta = i.getItemMeta();
+    public SanitizeAction sanitize(ItemContext ctx) {
+        final ItemMeta meta = ctx.editMeta();
 
         for (Attribute attribute : ItemUtil.illegalAttributes) {
             if (meta.getAttributeModifiers(attribute) != null) {
@@ -62,7 +56,6 @@ public class CheckItemAttributes implements ItemCheck {
             }
         }
 
-        i.setItemMeta(meta); // Remember to set cleaned meta back
         return SanitizeAction.SANITIZED;
     }
 }

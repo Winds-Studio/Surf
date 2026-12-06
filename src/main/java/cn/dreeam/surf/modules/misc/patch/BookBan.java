@@ -1,6 +1,7 @@
 package cn.dreeam.surf.modules.misc.patch;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
 import com.cryptomorin.xseries.XMaterial;
@@ -8,7 +9,6 @@ import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
@@ -16,12 +16,15 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.BookMeta;
 
-public class BookBan implements Listener {
+public class BookBan extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.Patch.preventBookBanEnabled;
+    }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        if (!Config.Patch.preventBookBanEnabled) return;
-
         Player player = event.getPlayer();
         PlayerInventory inv = player.getInventory();
 
@@ -50,8 +53,6 @@ public class BookBan implements Listener {
     // Fix https://github.com/PaperMC/Paper/issues/7866
     @EventHandler
     public void onOpenBook(PlayerInteractEvent event) {
-        if (!Config.Patch.preventBookBanEnabled) return;
-
         ItemStack i = event.getItem();
 
         if (i == null || !ItemUtil.isWritableBook(i) || !i.hasItemMeta()) return;

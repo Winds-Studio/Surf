@@ -2,35 +2,18 @@ package cn.dreeam.surf;
 
 import cn.dreeam.surf.command.CommandHandler;
 import cn.dreeam.surf.config.ConfigManager;
-import cn.dreeam.surf.listener.*;
-import cn.dreeam.surf.listener.hook.*;
-import cn.dreeam.surf.modules.misc.ConnectionEvent;
-import cn.dreeam.surf.modules.misc.NetherCheck;
-import cn.dreeam.surf.modules.misc.antilag.BlockPhysics;
-import cn.dreeam.surf.modules.misc.antilag.MinecartLag;
-import cn.dreeam.surf.modules.misc.antilag.Offhand;
-import cn.dreeam.surf.modules.misc.antilag.WitherSpawn;
-import cn.dreeam.surf.modules.misc.patch.BookBan;
-import cn.dreeam.surf.modules.misc.patch.BucketEvent;
-import cn.dreeam.surf.modules.misc.patch.ChunkBan;
-import cn.dreeam.surf.modules.misc.patch.DispenserCrash;
-import cn.dreeam.surf.modules.misc.patch.GateWay;
-import cn.dreeam.surf.modules.misc.patch.NBTBan;
-import cn.dreeam.surf.modules.misc.patch.PreventEnderPearlClip;
+import cn.dreeam.surf.modules.ModuleManager;
+import cn.dreeam.surf.modules.checks.ItemCheckRegistry;
 import com.tcoded.folialib.FoliaLib;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bstats.bukkit.Metrics;
-import org.bukkit.event.Listener;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
-import java.util.Arrays;
-import java.util.List;
 
 public class Surf extends JavaPlugin {
 
@@ -38,7 +21,6 @@ public class Surf extends JavaPlugin {
     public static Logger LOGGER;
 
     private static ConfigManager configManager;
-    private final PluginManager pluginManager = getServer().getPluginManager();
     private final CommandHandler commandHandler = new CommandHandler(this);
 
     public FoliaLib foliaLib = new FoliaLib(this);
@@ -50,9 +32,10 @@ public class Surf extends JavaPlugin {
         instance = this;
         LOGGER = LogManager.getLogger(instance.getName());
 
-        loadConfig();
+        isRoseStackerEnabled = getServer().getPluginManager().getPlugin("RoseStacker") != null;
+
+        loadConfig(); // load config, item checks and modules
         commandHandler.registerCommands(); // register commands
-        registerEvents(); // register event
         new Metrics(instance, 16810);
 
         LOGGER.info("Surf {} enabled. By Dreeam.", instance.getDescription().getVersion());
@@ -63,45 +46,6 @@ public class Surf extends JavaPlugin {
         LOGGER.info("Surf {} disabled. By Dreeam", instance.getDescription().getVersion());
     }
 
-    public void registerEvents() {
-        Listener[] listeners = new Listener[]{
-                // Listeners
-                new ListenerBasic(),
-                new ListenerBlock(),
-                new ListenerDamage(),
-                new ListenerEntityDamage(),
-                new ListenerPotion(),
-
-                // AntiLag
-                new BlockPhysics(),
-                new MinecartLag(),
-                new Offhand(),
-                new WitherSpawn(),
-
-                // Misc
-                new ConnectionEvent(),
-                new NetherCheck(),
-
-                // Patches
-                new BookBan(),
-                new BucketEvent(),
-                new ChunkBan(),
-                new DispenserCrash(),
-                new GateWay(),
-                new NBTBan(),
-                new PreventEnderPearlClip()
-        };
-
-        for (Listener listener : listeners) {
-            pluginManager.registerEvents(listener, instance);
-        }
-
-        if (getServer().getPluginManager().getPlugin("RoseStacker") != null) {
-            isRoseStackerEnabled = true;
-            pluginManager.registerEvents(new ListenerRoseStackerItem(), instance);
-        }
-    }
-
     public void createDirectory(File dir) throws IOException {
         try {
             Files.createDirectories(dir.toPath());
@@ -110,11 +54,15 @@ public class Surf extends JavaPlugin {
         }
     }
 
+    // Also used for reloading
     public void loadConfig() {
         try {
             createDirectory(getDataFolder());
             configManager = new ConfigManager();
             configManager.saveConfig();
+
+            ItemCheckRegistry.reload();
+            ModuleManager.reload(this);
         } catch (Exception e) {
             LOGGER.error("Failed to load config file!", e);
         }

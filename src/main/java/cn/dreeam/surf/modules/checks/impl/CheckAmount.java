@@ -2,17 +2,17 @@ package cn.dreeam.surf.modules.checks.impl;
 
 import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.ItemCheck;
+import cn.dreeam.surf.modules.checks.ItemContext;
 import cn.dreeam.surf.modules.checks.SanitizeAction;
-import cn.dreeam.surf.perm.PermissionNodes;
 import cn.dreeam.surf.util.item.ItemUtil;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.jspecify.annotations.Nullable;
 
-public class CheckAmount implements ItemCheck {
+public class CheckAmount extends ItemCheck {
 
-    public static final String PERM = PermissionNodes.BYPASS_ITEM + "amount";
-
-    private boolean canBypass;
+    public CheckAmount() {
+        super(Category.GENERAL, "amount");
+    }
 
     @Override
     public boolean enabled() {
@@ -21,27 +21,22 @@ public class CheckAmount implements ItemCheck {
 
     @Override
     public boolean appliesTo(ItemStack i) {
-        return !ItemUtil.checkRuleAmountWhitelistMaterials.isEmpty() && ItemUtil.checkRuleAmountWhitelistMaterials.contains(i.getType());
+        // Whitelisted materials are allowed to exceed max stack size
+        return !ItemUtil.checkRuleAmountWhitelistMaterials.contains(i.getType());
     }
 
     @Override
-    public boolean canBypass() {
-        return canBypass;
+    public @Nullable String check(ItemContext ctx) {
+        final ItemStack i = ctx.item();
+
+        return i.getAmount() > i.getMaxStackSize()
+                ? "amount " + i.getAmount() + " > max stack size " + i.getMaxStackSize()
+                : null;
     }
 
     @Override
-    public void updateBypassableState(Player player) {
-        canBypass = player.hasPermission(PERM);
-    }
-
-    @Override
-    public boolean doCheck(ItemStack i) {
-        return i.getAmount() > i.getMaxStackSize();
-    }
-
-    @Override
-    public SanitizeAction doSanitize(ItemStack i) {
-        i.setAmount(i.getMaxStackSize());
+    public SanitizeAction sanitize(ItemContext ctx) {
+        ctx.item().setAmount(ctx.item().getMaxStackSize());
         return SanitizeAction.SANITIZED;
     }
 }

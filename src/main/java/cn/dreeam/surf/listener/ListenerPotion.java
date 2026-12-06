@@ -1,6 +1,7 @@
 package cn.dreeam.surf.listener;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import cn.dreeam.surf.util.PlatformUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
@@ -11,7 +12,6 @@ import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
@@ -22,12 +22,15 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.potion.PotionEffect;
 
-public class ListenerPotion implements Listener {
+public class ListenerPotion extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.GeneralChecks.checkIllegalPotion;
+    }
 
     @EventHandler
     private void onJoin(PlayerJoinEvent event) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
-
         Player player = event.getPlayer();
 
         if (!player.getActivePotionEffects().isEmpty()) {
@@ -42,7 +45,9 @@ public class ListenerPotion implements Listener {
     // Check Entity gets illegal potion effects
     @EventHandler(ignoreCancelled = true)
     private void onPotion(EntityPotionEffectEvent event) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
+        // Vanilla spiders spawned on Hard difficulty get infinite effects
+        // (Integer.MAX_VALUE ticks before 1.19.4), which are legal
+        if (event.getCause() == EntityPotionEffectEvent.Cause.SPIDER_SPAWN) return;
 
         PotionEffect effect = event.getNewEffect();
 
@@ -59,8 +64,6 @@ public class ListenerPotion implements Listener {
     // Arrow shoot by player
     @EventHandler(ignoreCancelled = true)
     private void onHit(ProjectileHitEvent event) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
-
         if (!(event.getEntity() instanceof Arrow arrow) || !(arrow.getShooter() instanceof Player shooter)
                 || !(event.getHitEntity() instanceof Player)) {
             return;
@@ -83,8 +86,6 @@ public class ListenerPotion implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     private void onThrow(PotionSplashEvent event) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
-
         if (!(event.getPotion().getShooter() instanceof Player player)) {
             return;
         }
@@ -105,8 +106,6 @@ public class ListenerPotion implements Listener {
     // Dreeam TODO: Check wheter need add foods with illegal effects
     @EventHandler(ignoreCancelled = true)
     private void onPotionConsume(PlayerItemConsumeEvent e) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
-
         final ItemStack item = e.getItem();
 
         if (!ItemUtil.isPotion(item) || !item.hasItemMeta()) {
@@ -128,8 +127,6 @@ public class ListenerPotion implements Listener {
     // Check Potion/Arrow/Trident with illegal potion effects dispense from dispenser
     @EventHandler(ignoreCancelled = true)
     private void onDispense(BlockDispenseEvent event) {
-        if (!Config.GeneralChecks.checkIllegalPotion) return;
-
         final Material material = event.getItem().getType();
 
         // Needs to add more projectiles if they are added in newer MC version

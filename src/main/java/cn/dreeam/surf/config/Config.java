@@ -98,7 +98,8 @@ public class Config {
             // Item checks - general rules
             checkRuleAmount = manager.getBoolean(checkGeneralRulePrefix + "amount.enabled", true);
             checkRuleAmountCheckTotemSizeOnDamage = manager.getBoolean(checkGeneralRulePrefix + "amount.check-totem-size-on-damage", true);
-            checkRuleAmountWhitelist = manager.getList(checkGeneralRulePrefix + "amount.witelist", new ArrayList<>());
+            checkRuleAmountWhitelist = manager.getList(checkGeneralRulePrefix + "amount.whitelist", new ArrayList<>(), """
+                    Materials allowed to exceed their max stack size, e.g. TOTEM_OF_UNDYING""");
             checkRuleDurability = manager.getBoolean(checkGeneralRulePrefix + "durability.enabled", true);
             checkRuleEnchantments = manager.getBoolean(checkGeneralRulePrefix + "enchantments.enabled", true);
             checkRuleEnchantmentsNoEnchantOnBlock = manager.getBoolean(checkGeneralRulePrefix + "enchantments.no-enchant-on-block", true);

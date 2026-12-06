@@ -32,7 +32,7 @@ public class ItemUtil {
     private static final int HERO_OF_THE_VILLAGE_EFFECT_DURATION = 40 * 60 * 20; // Duration: 0:40:00
     private static final int BAD_OMEN_EFFECT_DURATION = (60 + 40) * 60 * 20; // Duration: 1:40:00
     private static final int RAID_OMEN_EFFECT_DURATION = 30 * 20; // Duration: 0:0:30
-    private static final int TRIAL_OMEN_EFFECT_DURATION = (15 * 60 * 20) * (PlatformUtil.isNewerAndEqual(14, 0) ? 5 : 3); // Duration: 15mins * 3 or 5 (max Bad Omen amplifier)
+    private static final int TRIAL_OMEN_EFFECT_DURATION = (15 * 60 * 20) * 5; // Duration: 15mins * Bad Omen level (max level V)
 
     public static final BlockFace[] FACES = {BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST};
 
@@ -42,11 +42,12 @@ public class ItemUtil {
     public static final List<String> defaultIllegalAttributes = initDefaultIllegalAttribute();
     public static final List<String> defaultMaxEnchantLevels = initDefaultMaxEnchantLevels();
 
-    public static List<Material> illegalMaterials = new ArrayList<>();
-    public static List<ItemFlag> illegalItemFlags = new ArrayList<>();
-    public static List<Attribute> illegalAttributes = new ArrayList<>();
-    public static Object2IntOpenHashMap<Enchantment> maxEnchantLevels = new Object2IntOpenHashMap<>();
-    public static List<Material> checkRuleAmountWhitelistMaterials = new ArrayList<>();
+    // Rebuilt and swapped as a whole on reload, never mutated after published.
+    public static volatile List<Material> illegalMaterials = new ArrayList<>();
+    public static volatile List<ItemFlag> illegalItemFlags = new ArrayList<>();
+    public static volatile List<Attribute> illegalAttributes = new ArrayList<>();
+    public static volatile Object2IntOpenHashMap<Enchantment> maxEnchantLevels = new Object2IntOpenHashMap<>();
+    public static volatile List<Material> checkRuleAmountWhitelistMaterials = new ArrayList<>();
 
     private static Method attributeValues;
     private static Method attributeValueOf;
@@ -133,14 +134,16 @@ public class ItemUtil {
         initIllegalAttributes();
         initMaxEnchantLevels();
 
-        checkRuleAmountWhitelistMaterials.clear();
+        final List<Material> whitelist = new ArrayList<>();
 
         for (String materialName : Config.ItemChecks.checkRuleAmountWhitelist) {
             final Material material = Material.matchMaterial(materialName);
             if (material != null) {
-                checkRuleAmountWhitelistMaterials.add(material);
+                whitelist.add(material);
             }
         }
+
+        checkRuleAmountWhitelistMaterials = whitelist;
     }
 
     private static List<String> initDefaultIllegalMaterials() {
@@ -287,9 +290,9 @@ public class ItemUtil {
     }
 
     private static void initIllegalMaterials() {
-        illegalMaterials.clear();
+        final List<Material> illegalMaterials = new ArrayList<>();
 
-        for (String materialName : defaultIllegalMaterials) {
+        for (String materialName : Config.ItemChecks.checkDefinitionIllegalMaterials) {
             final Material material = Material.matchMaterial(materialName);
             if (material == null) {
                 Surf.LOGGER.warn("Invalid material name: {}", materialName);
@@ -297,12 +300,14 @@ public class ItemUtil {
             }
             illegalMaterials.add(material);
         }
+
+        ItemUtil.illegalMaterials = illegalMaterials;
     }
 
     private static void initIllegalItemFlags() {
-        illegalItemFlags.clear();
+        final List<ItemFlag> illegalItemFlags = new ArrayList<>();
 
-        for (String flagName : defaultIllegalItemFlags) {
+        for (String flagName : Config.ItemChecks.checkDefinitionIllegalItemFlags) {
             final ItemFlag flag;
 
             try {
@@ -313,17 +318,19 @@ public class ItemUtil {
                 Surf.LOGGER.warn("Invalid item flag name: {}", flagName);
             }
         }
+
+        ItemUtil.illegalItemFlags = illegalItemFlags;
     }
 
     private static void initIllegalAttributes() {
-        illegalAttributes.clear();
+        final List<Attribute> illegalAttributes = new ArrayList<>();
 
-        for (String attributeName : defaultIllegalAttributes) {
+        for (String attributeName : Config.ItemChecks.checkDefinitionIllegalAttributes) {
             final Attribute attribute;
             if (PlatformUtil.isNewerThan(21, 1)) {
-                final NamespacedKey key = NamespacedKey.minecraft(attributeName);
+                final NamespacedKey key = minecraftKey(attributeName);
 
-                attribute = Registry.ATTRIBUTE.get(key);
+                attribute = key != null ? Registry.ATTRIBUTE.get(key) : null;
             } else {
                 attributeName = attributeName.toUpperCase(Locale.ROOT);
 
@@ -337,13 +344,21 @@ public class ItemUtil {
 
             illegalAttributes.add(attribute);
         }
+
+        ItemUtil.illegalAttributes = illegalAttributes;
     }
 
     private static void initMaxEnchantLevels() {
-        maxEnchantLevels.clear();
+        final Object2IntOpenHashMap<Enchantment> maxEnchantLevels = new Object2IntOpenHashMap<>();
 
-        for (String enchantmentData : defaultMaxEnchantLevels) {
+        for (String enchantmentData : Config.ItemChecks.checkDefinitionMaxEnchantLevels) {
             final String[] data = enchantmentData.split(":");
+
+            if (data.length != 2) {
+                Surf.LOGGER.warn("Invalid enchantment max level entry: {}", enchantmentData);
+                continue;
+            }
+
             final String enchantmentName = data[0];
             final String levelStr = data[1];
 
@@ -365,21 +380,33 @@ public class ItemUtil {
 
             maxEnchantLevels.put(enchantment, maxLevel);
         }
+
+        ItemUtil.maxEnchantLevels = maxEnchantLevels;
     }
 
     private static @Nullable Enchantment getEnchantmentName(String name) {
-        if (PlatformUtil.isNewerThan(20, 6)) {
-            final NamespacedKey key = NamespacedKey.minecraft(name.toLowerCase(Locale.ROOT));
+        // RegistryAccess & RegistryKey.ENCHANTMENT are available since Paper 1.20.6
+        if (PlatformUtil.isNewerAndEqual(20, 6)) {
+            final NamespacedKey key = minecraftKey(name.toLowerCase(Locale.ROOT));
 
-            return RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key);
+            return key != null ? RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(key) : null;
         } else if (PlatformUtil.isNewerAndEqual(13, 0)) {
-            final NamespacedKey key = NamespacedKey.minecraft(name.toLowerCase(Locale.ROOT));
+            final NamespacedKey key = minecraftKey(name.toLowerCase(Locale.ROOT));
 
-            return Enchantment.getByKey(key);
+            return key != null ? Enchantment.getByKey(key) : null;
         } else {
             final String normalizedName = name.toUpperCase(Locale.ROOT);
 
             return Enchantment.getByName(normalizedName);
+        }
+    }
+
+    // Returns null for invalid key from user config, instead of throwing
+    private static @Nullable NamespacedKey minecraftKey(String key) {
+        try {
+            return NamespacedKey.minecraft(key);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 

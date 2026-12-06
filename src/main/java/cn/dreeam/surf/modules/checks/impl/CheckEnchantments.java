@@ -2,21 +2,24 @@ package cn.dreeam.surf.modules.checks.impl;
 
 import cn.dreeam.surf.config.Config;
 import cn.dreeam.surf.modules.checks.ItemCheck;
+import cn.dreeam.surf.modules.checks.ItemContext;
 import cn.dreeam.surf.modules.checks.SanitizeAction;
-import cn.dreeam.surf.perm.PermissionNodes;
+import cn.dreeam.surf.util.PlatformUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Locale;
 import java.util.Map;
 
-public class CheckEnchantments implements ItemCheck {
+public class CheckEnchantments extends ItemCheck {
 
-    public static final String PERM = PermissionNodes.BYPASS_ITEM + "enchantments";
-
-    private boolean canBypass;
+    public CheckEnchantments() {
+        super(Category.GENERAL, "enchantments");
+    }
 
     @Override
     public boolean enabled() {
@@ -25,70 +28,60 @@ public class CheckEnchantments implements ItemCheck {
 
     @Override
     public boolean appliesTo(ItemStack i) {
-        return true;
+        return i.hasItemMeta();
     }
 
     @Override
-    public boolean canBypass() {
-        return canBypass;
-    }
+    public @Nullable String check(ItemContext ctx) {
+        final Object2IntOpenHashMap<Enchantment> maxLevels = ItemUtil.maxEnchantLevels;
 
-    @Override
-    public void updateBypassableState(Player player) {
-        canBypass = player.hasPermission(PERM);
-    }
-
-    @Override
-    public boolean doCheck(ItemStack i) {
-        final Map<Enchantment, Integer> enchants = i.getEnchantments();
-        final Object2IntOpenHashMap<Enchantment> illegalEnchants = ItemUtil.maxEnchantLevels;
-
-        for (Enchantment enchantment : enchants.keySet()) {
-            int level = enchants.get(enchantment);
-            int maxLevel = illegalEnchants.getInt(enchantment);
+        for (Map.Entry<Enchantment, Integer> entry : ctx.meta().getEnchants().entrySet()) {
+            final int level = entry.getValue();
+            final int maxLevel = maxLevels.getInt(entry.getKey());
 
             if (maxLevel > 0 && level > maxLevel) {
-                return true;
+                return "enchantment " + nameOf(entry.getKey()) + " level " + level + " > " + maxLevel;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static String nameOf(Enchantment enchantment) {
+        return PlatformUtil.isNewerAndEqual(13, 0) ? enchantment.getKey().getKey() : enchantment.getName().toLowerCase(Locale.ROOT);
     }
 
     @Override
-    public SanitizeAction doSanitize(ItemStack i) {
-        final Map<Enchantment, Integer> enchants = i.getEnchantments();
-        final Object2IntOpenHashMap<Enchantment> illegalEnchants = ItemUtil.maxEnchantLevels;
+    public SanitizeAction sanitize(ItemContext ctx) {
+        final Object2IntOpenHashMap<Enchantment> maxLevels = ItemUtil.maxEnchantLevels;
+        final boolean noEnchantOnBlock = Config.ItemChecks.checkRuleEnchantmentsNoEnchantOnBlock;
+        final boolean allowInapplicable = Config.ItemChecks.checkRuleEnchantmentsAllowInapplicableEnchant;
 
-        if (i.getType().isBlock()) {
-            if (Config.ItemChecks.checkRuleEnchantmentsNoEnchantOnBlock) {
-                enchants.keySet().forEach(i::removeEnchantment);
-            } else {
-                // Correct enchantments
-                // We don't need check canEnchantItem since we allow enchants on block here
-                enchants.forEach((enchant, level) -> {
-                    final int maxLevel = illegalEnchants.getInt(enchant);
+        final ItemStack i = ctx.item();
+        final ItemMeta meta = ctx.editMeta();
+        final boolean isBlock = i.getType().isBlock();
 
-                    if (maxLevel > 0 && level > maxLevel) {
-                        i.addUnsafeEnchantment(enchant, enchant.getMaxLevel());
-                    }
-                });
-            }
-        } else {
-            final boolean allowInapplicable = Config.ItemChecks.checkRuleEnchantmentsAllowInapplicableEnchant;
-
-            enchants.forEach((enchant, level) -> {
-                if (allowInapplicable || enchant.canEnchantItem(i)) {
-                    final int maxLevel = illegalEnchants.getInt(enchant);
-                    if (maxLevel > 0 && level > maxLevel) {
-                        i.addUnsafeEnchantment(enchant, enchant.getMaxLevel());
-                    }
-                } else {
+        // getEnchants() returns a copy, safe to modify meta in the loop
+        meta.getEnchants().forEach((enchant, level) -> {
+            // We don't need check canEnchantItem on blocks since we allow enchants on block there
+            final boolean shouldRemove = isBlock
+                    ? noEnchantOnBlock
                     // Should remove conflict/incompatible ench, since the item is illegal.
-                    i.removeEnchantment(enchant);
-                }
-            });
-        }
+                    : !allowInapplicable && !enchant.canEnchantItem(i);
+
+            if (shouldRemove) {
+                meta.removeEnchant(enchant);
+                return;
+            }
+
+            final int maxLevel = maxLevels.getInt(enchant);
+
+            if (maxLevel > 0 && level > maxLevel) {
+                meta.addEnchant(enchant, maxLevel, true);
+            }
+        });
+
         return SanitizeAction.SANITIZED;
     }
 }

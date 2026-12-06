@@ -1,6 +1,7 @@
 package cn.dreeam.surf.listener;
 
 import cn.dreeam.surf.config.Config;
+import cn.dreeam.surf.modules.SurfModule;
 import cn.dreeam.surf.util.MessageUtil;
 import cn.dreeam.surf.util.item.ItemUtil;
 import com.cryptomorin.xseries.XMaterial;
@@ -9,17 +10,19 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
 
-public class ListenerEntityDamage implements Listener {
+public class ListenerEntityDamage extends SurfModule {
+
+    @Override
+    public boolean shouldEnable() {
+        return Config.GeneralChecks.checkIllegalDamage;
+    }
 
     // Entity gets damage
     @EventHandler(ignoreCancelled = true)
     private void onEntityDamage(EntityDamageByEntityEvent event) {
-        if (!Config.GeneralChecks.checkIllegalDamage) return;
-
         final int maxGeneralDamage = Config.GeneralChecks.checkIllegalDamageMaxGeneral;
 
         // Player => Entity
